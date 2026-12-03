@@ -58,7 +58,7 @@ queryscope check tienda.db @consulta.sql --threshold 1.3                  # exit
 queryscope history
 ```
 
-Todos los comandos aceptan `--json`. En `explain`, `--min-rows` ajusta desde cuántas filas se reporta un `Seq Scan` en PostgreSQL (por defecto 1000). La consulta puede ir literal o como `@archivo.sql`.
+Todos los comandos aceptan `--json`. `explain --markdown` genera un reporte listo para pegar en un PR o issue. En `explain`, `--min-rows` ajusta desde cuántas filas se reporta un `Seq Scan` en PostgreSQL (por defecto 1000). La consulta puede ir literal o como `@archivo.sql`.
 
 ### Como librería
 
