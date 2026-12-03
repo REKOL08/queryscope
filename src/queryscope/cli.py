@@ -40,6 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument("sql", help="Consulta SQL o @archivo.sql")
     e.add_argument("--analyze", action="store_true", help="PostgreSQL: EXPLAIN ANALYZE (ejecuta la consulta en una transacción revertida)")
     e.add_argument("--no-verify", action="store_true", help="No verificar las sugerencias de índices")
+    e.add_argument("--min-rows", type=float, default=1000,
+                   help="PostgreSQL: tamaño mínimo de tabla para reportar un Seq Scan (QS001). Por defecto 1000")
 
     b = sub.add_parser("bench", help="Mide la consulta varias veces")
     common(b, history=True)
@@ -79,7 +81,7 @@ def cmd_explain(args) -> int:
     be = connect(args.db)
     try:
         plan = be.explain(sql, analyze=args.analyze)
-        issues = analyze(plan)
+        issues = analyze(plan, seq_scan_min_rows=args.min_rows)
         sugg = suggest_indexes(be, sql, plan, verify=not args.no_verify)
     finally:
         be.close()
