@@ -75,6 +75,19 @@ def test_cli_bench_compare_check_history(tienda, tmp_path, capsys):
     assert "count" in capsys.readouterr().out
 
 
+def test_warmup(tienda, capsys):
+    be = connect(str(tienda))
+    calls = []
+    original = be.run
+    be.run = lambda sql: calls.append(sql) or original(sql)
+    benchmark(be, "SELECT 1", runs=2, warmup=3)
+    assert len(calls) == 5
+    with pytest.raises(ValueError):
+        benchmark(be, "SELECT 1", runs=1, warmup=-1)
+    assert main(["bench", str(tienda), "SELECT 1", "-n", "2", "-w", "0"]) == 0
+    assert main(["bench", str(tienda), "SELECT 1", "-n", "2", "-w", "-1"]) == 2
+
+
 def test_cli_regresion(tienda, tmp_path, capsys):
     hist = History(tmp_path / "h.db")
     from queryscope.bench import Timing

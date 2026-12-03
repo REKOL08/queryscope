@@ -36,6 +36,8 @@ def summarize(samples_s: list[float]) -> Timing:
 def benchmark(backend: Backend, sql: str, runs: int = 10, warmup: int = 1) -> Timing:
     if runs < 1:
         raise ValueError("runs debe ser >= 1")
+    if warmup < 0:
+        raise ValueError("warmup debe ser >= 0")
     for _ in range(warmup):
         backend.run(sql)
     return summarize([backend.run(sql) for _ in range(runs)])
