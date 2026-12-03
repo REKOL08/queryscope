@@ -85,3 +85,8 @@ def test_cli_errores(tmp_path, capsys):
     sqlite3.connect(db).close()
     assert main(["explain", str(db), "SELECT * FROM inexistente"]) == 2
     assert "queryscope:" in capsys.readouterr().err
+
+
+def test_cli_min_rows(tienda, capsys):
+    assert main(["explain", str(tienda), "SELECT * FROM pedidos WHERE estado = 'nuevo'", "--json", "--min-rows", "10"]) == 0
+    assert json.loads(capsys.readouterr().out)["issues"]
