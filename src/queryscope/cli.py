@@ -47,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     common(b, history=True)
     b.add_argument("sql")
     b.add_argument("-n", "--runs", type=int, default=10)
+    b.add_argument("-w", "--warmup", type=int, default=1, help="Ejecuciones previas que no se miden (calientan caché)")
     b.add_argument("--save", action="store_true", help="Guardar la medición en el historial")
     b.add_argument("--label", help="Etiqueta para el historial (p. ej. un commit)")
 
@@ -55,11 +56,13 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("sql_a")
     c.add_argument("sql_b")
     c.add_argument("-n", "--runs", type=int, default=10)
+    c.add_argument("-w", "--warmup", type=int, default=1, help="Ejecuciones previas que no se miden")
 
     k = sub.add_parser("check", help="Falla (exit 1) si la consulta es más lenta que su línea base")
     common(k, history=True)
     k.add_argument("sql")
     k.add_argument("-n", "--runs", type=int, default=10)
+    k.add_argument("-w", "--warmup", type=int, default=1, help="Ejecuciones previas que no se miden")
     k.add_argument("--threshold", type=float, default=1.25, help="Factor permitido sobre la línea base (1.25 = +25%%)")
     k.add_argument("--min-delta-ms", type=float, default=1.0, help="Diferencia mínima en ms para considerar regresión")
     k.add_argument("--label")
@@ -107,7 +110,7 @@ def cmd_bench(args) -> int:
     sql = read_sql(args.sql)
     be = connect(args.db)
     try:
-        t = benchmark(be, sql, runs=args.runs)
+        t = benchmark(be, sql, runs=args.runs, warmup=args.warmup)
         name = be.name
     finally:
         be.close()
@@ -127,7 +130,7 @@ def cmd_compare(args) -> int:
     be = connect(args.db)
     try:
         pa, pb = be.explain(a), be.explain(b)
-        ta, tb = benchmark(be, a, runs=args.runs), benchmark(be, b, runs=args.runs)
+        ta, tb = benchmark(be, a, args.runs, args.warmup), benchmark(be, b, args.runs, args.warmup)
     finally:
         be.close()
     speedup = ta.median_ms / tb.median_ms if tb.median_ms else float("inf")
@@ -145,7 +148,7 @@ def cmd_check(args) -> int:
     sql = read_sql(args.sql)
     be = connect(args.db)
     try:
-        t = benchmark(be, sql, runs=args.runs)
+        t = benchmark(be, sql, runs=args.runs, warmup=args.warmup)
         name = be.name
     finally:
         be.close()

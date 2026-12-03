@@ -52,7 +52,7 @@ Más comandos:
 
 ```bash
 queryscope explain postgresql://yo@localhost/app @consulta.sql --analyze   # EXPLAIN ANALYZE en transacción revertida
-queryscope bench tienda.db @consulta.sql -n 30 --save --label "$(git rev-parse --short HEAD)"
+queryscope bench tienda.db @consulta.sql -n 30 -w 3 --save --label "$(git rev-parse --short HEAD)"
 queryscope compare tienda.db @antes.sql @despues.sql                      # planes y tiempos lado a lado
 queryscope check tienda.db @consulta.sql --threshold 1.3                  # exit 1 si es 30 % más lenta
 queryscope history
