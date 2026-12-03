@@ -36,6 +36,15 @@ def test_problemas_postgres():
     assert codes == ["QS001", "QS002", "QS003", "QS004"]
 
 
+def test_seq_scan_filtrado_sobre_tabla_grande():
+    plan = from_postgres_json({"Plan": {"Node Type": "Seq Scan", "Relation Name": "t", "Plan Rows": 5,
+                                        "Actual Rows": 5, "Rows Removed by Filter": 49995}})
+    assert [i.code for i in analyze(plan)] == ["QS001"]
+    plan = from_postgres_json({"Plan": {"Node Type": "Seq Scan", "Relation Name": "t", "Plan Rows": 5}})
+    plan.children[0].extra["table_rows"] = 50000.0
+    assert [i.code for i in analyze(plan)] == ["QS001"]
+
+
 def test_seq_scan_pequeno_no_se_reporta():
     small = {"Plan": {"Node Type": "Seq Scan", "Relation Name": "parametros", "Plan Rows": 12}}
     assert analyze(from_postgres_json(small)) == []
@@ -51,10 +60,10 @@ def test_integracion_postgres():
     with be.conn.cursor() as cur:
         cur.execute("DROP TABLE IF EXISTS qs_pedidos")
         cur.execute("CREATE TABLE qs_pedidos (id serial PRIMARY KEY, estado text, total numeric)")
-        cur.execute("INSERT INTO qs_pedidos (estado, total) SELECT (ARRAY['a','b','c','d'])[g % 4 + 1] || g % 200, g "
+        cur.execute("INSERT INTO qs_pedidos (estado, total) SELECT 'e' || (g % 200), g "
                     "FROM generate_series(1, 50000) g")
         cur.execute("ANALYZE qs_pedidos")
-    sql = "SELECT * FROM qs_pedidos WHERE estado = 'b7'"
+    sql = "SELECT * FROM qs_pedidos WHERE estado = 'e7'"
     plan = be.explain(sql, analyze=True)
     assert "QS001" in [i.code for i in analyze(plan)]
     sugg = suggest_indexes(be, sql, plan)

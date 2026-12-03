@@ -24,7 +24,7 @@ def is_full_scan(node: PlanNode) -> bool:
         upper = node.detail.upper()
         return node.table is not None and "INDEX" not in upper and "SUBQUERY" not in upper \
             and not upper.startswith("SCAN CONSTANT")
-    return node.operation == "Seq Scan"
+    return node.operation in ("Seq Scan", "Parallel Seq Scan")
 
 
 def analyze(plan: PlanNode, seq_scan_min_rows: float = 1000, mismatch_ratio: float = 10) -> list[Issue]:
@@ -32,7 +32,9 @@ def analyze(plan: PlanNode, seq_scan_min_rows: float = 1000, mismatch_ratio: flo
     for node in plan.walk():
         detail = node.detail.upper()
         # En PostgreSQL un Seq Scan sobre tablas pequeñas es normal; solo se reporta si es grande.
-        big = node.operation == "SCAN" or max(node.est_rows or 0, node.actual_rows or 0) >= seq_scan_min_rows
+        scanned = max(node.est_rows or 0, node.actual_rows or 0, node.extra.get("table_rows", 0),
+                      (node.actual_rows or 0) + node.extra.get("Rows Removed by Filter", 0))
+        big = node.operation == "SCAN" or scanned >= seq_scan_min_rows
         if is_full_scan(node) and big:
             issues.append(Issue("QS001", "warning", f"Recorrido completo de la tabla {node.table}.", node.table))
         if "USE TEMP B-TREE" in detail:

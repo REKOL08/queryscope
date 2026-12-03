@@ -129,7 +129,21 @@ class PostgresBackend(Backend):
             doc = cur.fetchone()[0]
         if isinstance(doc, str):
             doc = json.loads(doc)
-        return from_postgres_json(doc)
+        plan = from_postgres_json(doc)
+        self._annotate_table_rows(plan)
+        return plan
+
+    def _annotate_table_rows(self, plan: PlanNode) -> None:
+        """Agrega el tamaño estimado de cada tabla (pg_class.reltuples) a sus nodos."""
+        tables = {n.table for n in plan.walk() if n.table}
+        if not tables:
+            return
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT relname, reltuples FROM pg_class WHERE relname = ANY(%s)", (list(tables),))
+            sizes = dict(cur.fetchall())
+        for n in plan.walk():
+            if n.table in sizes and sizes[n.table] is not None and sizes[n.table] >= 0:
+                n.extra["table_rows"] = float(sizes[n.table])
 
     def run(self, sql: str) -> float:
         with self._rollback() as cur:
