@@ -45,6 +45,14 @@ def test_cli_explain_json(tienda, capsys):
     assert data["suggestions"][0]["verified"] is True
 
 
+def test_cli_explain_markdown(tienda, capsys):
+    assert main(["explain", str(tienda), "SELECT * FROM pedidos WHERE estado = 'nuevo'", "--markdown"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("### queryscope")
+    assert "| QS001 | warning |" in out
+    assert "- `CREATE INDEX ix_pedidos_estado ON pedidos (estado);` (verificado)" in out
+
+
 def test_cli_explain_texto_y_archivo(tienda, tmp_path, capsys):
     q = tmp_path / "q.sql"
     q.write_text("SELECT * FROM pedidos WHERE estado = 'nuevo';\n", encoding="utf-8")

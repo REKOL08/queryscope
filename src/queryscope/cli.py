@@ -39,6 +39,8 @@ def _parser() -> argparse.ArgumentParser:
     common(e)
     e.add_argument("sql", help="Consulta SQL o @archivo.sql")
     e.add_argument("--analyze", action="store_true", help="PostgreSQL: EXPLAIN ANALYZE (ejecuta la consulta en una transacción revertida)")
+    e.add_argument("--markdown", action="store_true",
+                   help="Salida en Markdown, lista para pegar en un PR o en un issue")
     e.add_argument("--no-verify", action="store_true", help="No verificar las sugerencias de índices")
     e.add_argument("--min-rows", type=float, default=1000,
                    help="PostgreSQL: tamaño mínimo de tabla para reportar un Seq Scan (QS001). Por defecto 1000")
@@ -99,8 +101,28 @@ def cmd_explain(args) -> int:
             mark = {True: "verificado: elimina el recorrido completo", False: "no mejora el plan",
                     None: "sin verificar"}[s.verified]
             lines.append(f"  {s.ddl}   ({mark})")
+    if args.markdown and not args.json:
+        print(render_markdown(sql, plan, issues, sugg))
+        return 0
     _out(data, args.json, "\n".join(lines))
     return 0
+
+
+def render_markdown(sql, plan, issues, sugg) -> str:
+    """Reporte de explain en Markdown (GitHub)."""
+    out = ["### queryscope: análisis de consulta", "", "```sql", sql.strip(), "```", "",
+           "<details><summary>Plan de ejecución</summary>", "", "```", plan.render(), "```", "", "</details>", ""]
+    if issues:
+        out += ["| Código | Severidad | Problema |", "|---|---|---|"]
+        out += [f"| {i.code} | {i.severity} | {i.message.replace('|', '/')} |" for i in issues]
+    else:
+        out.append("Sin problemas detectados. :white_check_mark:")
+    if sugg:
+        out += ["", "**Índices sugeridos**", ""]
+        for s in sugg:
+            mark = {True: "verificado", False: "no mejora el plan", None: "sin verificar"}[s.verified]
+            out.append(f"- `{s.ddl}` ({mark})")
+    return "\n".join(out)
 
 
 def cmd_bench(args) -> int:
